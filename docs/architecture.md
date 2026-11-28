@@ -108,6 +108,23 @@ PlantSathi AI is an on-premises, privacy-first industrial knowledge management a
 
 ### 2.6 Security & Privacy Boundaries (`src/security/`)
 - **`privacy.py`**:
-  - Loopback IP enforcement.
+  - Loopback IP enforcement (strictly 127.0.0.1 / localhost).
   - Path traversal neutralization for filenames.
   - Untrusted context block sanitization to disarm prompt injection attacks.
+  - Zero cloud egress validation.
+
+### 2.7 Real-Time Streaming Voice Engine (`src/voice/`)
+- **`streaming_transcriber.py`**:
+  - `StreamingAudioBuffer`: Circular in-memory buffer with thread safety, dynamic RMS volume tracking, and speech/silence transition detection.
+  - `StreamingTranscriber`: Sliding-window greedy int8 inference using local `faster-whisper` on CPU (saving 100% of GPU VRAM for LLM/Embeddings). Includes token-based n-gram phrase deduplication to prevent repeated words across incremental updates.
+- **`voice_stream_server.py`**:
+  - Async WebSocket server listening on `127.0.0.1:8503` inside a daemon thread.
+  - `VoiceStreamSession`: Manages client state, receives raw 16kHz 16-bit mono PCM chunks, dispatches live JSON partial events, triggers the grounded RAG pipeline upon silence detection, synthesizes offline SAPI5 speech, and transmits base64 audio back to the browser.
+  - Strict loopback IP binding and Origin header firewall (`LOCAL_ORIGINS`).
+- **`component/realtime_voice_console.py`**:
+  - Embedded zero-cloud HTML5/JS Web Audio interface using `st.components.v1.html`.
+  - Captures 16kHz PCM audio via browser `AudioContext` and `ScriptProcessorNode`.
+  - Multi-ring dynamic energy ripple visualizer reacting to voice amplitude.
+  - Progressive transcript display, countdown timer, manual edit option, in-browser audio player with "Stop Speaking", and feedback-suppressed continuous conversation loop.
+- **`stt_engine.py` & `tts_engine.py`**:
+  - Fallback batch speech recognition and offline Windows SAPI5 speech synthesis.

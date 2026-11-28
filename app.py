@@ -7,7 +7,7 @@ technical manual retrieval, and verifiable procedural assistance.
 import os
 import time
 from pathlib import Path
-from typing import Any, Dict, List
+from typing import Any, Dict, List, Optional
 import pandas as pd
 import streamlit as st
 
@@ -20,6 +20,12 @@ from src.rag.pipeline import rag_pipeline
 from src.retrieval.retriever import retriever
 from src.retrieval.vector_store import vector_store
 from src.security.privacy import PrivacyGuard
+from src.voice.speech_to_text import local_stt
+from src.voice.text_to_speech import local_tts
+from src.voice.voice_copilot import voice_copilot
+from src.voice.voice_stream_server import voice_stream_server
+from src.voice.component.realtime_voice_console import render_voice_console_html
+import streamlit.components.v1 as components
 
 
 # ==========================================
@@ -32,7 +38,7 @@ st.set_page_config(
     initial_sidebar_state="expanded"
 )
 
-# Custom Industrial CSS Theme (Slate, Steel Blue & Mint Accent)
+# Custom High-Contrast Industrial Theme (Slate, Steel Blue & Mint Accent)
 CUSTOM_CSS = """
 <style>
     /* Global Styles */
@@ -45,41 +51,39 @@ CUSTOM_CSS = """
         font-size: 2.2rem;
         font-weight: 700;
         letter-spacing: -0.5px;
-        color: #1E293B;
+        color: #F8FAFC !important;
         margin-bottom: 0px;
-    }
-    .dark .main-title {
-        color: #F8FAFC;
     }
     .sub-title {
         font-size: 1.0rem;
-        color: #64748B;
+        color: #94A3B8 !important;
         margin-bottom: 1.5rem;
     }
     
-    /* Industrial Metric Cards */
+    /* High-Contrast Industrial Metric Cards */
     .metric-card {
-        background-color: #F8FAFC;
-        border: 1px solid #E2E8F0;
+        background-color: #1E293B !important;
+        border: 1px solid #334155 !important;
         border-radius: 8px;
         padding: 18px 20px;
-        box-shadow: 0 1px 3px rgba(0,0,0,0.05);
-        transition: transform 0.15s ease;
+        box-shadow: 0 2px 6px rgba(0,0,0,0.25);
+        transition: transform 0.15s ease, border-color 0.15s ease;
     }
     .metric-card:hover {
-        border-color: #0284C7;
+        border-color: #38BDF8 !important;
+        transform: translateY(-2px);
     }
     .metric-value {
         font-size: 1.8rem;
         font-weight: 700;
-        color: #0F172A;
+        color: #38BDF8 !important;
     }
     .metric-label {
         font-size: 0.82rem;
         text-transform: uppercase;
         font-weight: 600;
         letter-spacing: 0.5px;
-        color: #64748B;
+        color: #94A3B8 !important;
         margin-top: 4px;
     }
 
@@ -87,9 +91,9 @@ CUSTOM_CSS = """
     .privacy-badge {
         display: inline-flex;
         align-items: center;
-        background-color: #ECFDF5;
-        border: 1px solid #A7F3D0;
-        color: #065F46;
+        background-color: #064E3B !important;
+        border: 1px solid #059669 !important;
+        color: #A7F3D0 !important;
         padding: 6px 12px;
         border-radius: 6px;
         font-size: 0.85rem;
@@ -97,26 +101,91 @@ CUSTOM_CSS = """
         margin-bottom: 1rem;
     }
 
-    /* Citation Box */
+    /* High-Contrast Citation Card (WCAG AAA Compliant) */
     .citation-card {
-        background-color: #F1F5F9;
-        border-left: 4px solid #0284C7;
-        padding: 10px 14px;
-        border-radius: 4px;
-        margin-top: 8px;
+        background-color: #1E293B !important;
+        border: 1px solid #334155 !important;
+        border-left: 4px solid #38BDF8 !important;
+        border-radius: 8px !important;
+        padding: 12px 16px !important;
+        margin-top: 10px !important;
+        margin-bottom: 10px !important;
+        box-shadow: 0 2px 6px rgba(0, 0, 0, 0.3) !important;
+    }
+    .citation-header {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        flex-wrap: wrap;
         margin-bottom: 8px;
-        font-size: 0.9rem;
+    }
+    .citation-badge {
+        background-color: #0284C7 !important;
+        color: #FFFFFF !important;
+        font-weight: 700;
+        font-size: 0.8rem;
+        padding: 2px 8px;
+        border-radius: 4px;
+        letter-spacing: 0.5px;
+    }
+    .citation-doc {
+        font-weight: 600;
+        font-size: 0.92rem;
+        color: #38BDF8 !important;
+    }
+    .citation-page {
+        background-color: #334155 !important;
+        color: #F1F5F9 !important;
+        font-size: 0.8rem;
+        padding: 2px 8px;
+        border-radius: 4px;
+        font-weight: 600;
+    }
+    .citation-relevance {
+        margin-left: auto;
+        font-size: 0.8rem;
+        color: #34D399 !important;
+        font-weight: 600;
+    }
+    .citation-snippet {
+        background-color: #0F172A !important;
+        color: #E2E8F0 !important;
+        border-left: 3px solid #64748B !important;
+        padding: 8px 12px !important;
+        border-radius: 4px;
+        font-size: 0.86rem !important;
+        line-height: 1.45;
+        margin-top: 6px;
+        font-family: inherit;
     }
 
-    /* Source Passage Expander */
-    .passage-preview {
-        background-color: #F8FAFC;
-        border: 1px solid #E2E8F0;
-        border-radius: 6px;
-        padding: 10px;
-        font-family: monospace;
-        font-size: 0.85rem;
-        color: #334155;
+    /* High-Contrast Raw Passage Excerpt */
+    .passage-box {
+        background-color: #1E293B !important;
+        border: 1px solid #334155 !important;
+        border-radius: 6px !important;
+        padding: 12px 16px !important;
+        margin-bottom: 10px !important;
+    }
+    .passage-header {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        margin-bottom: 6px;
+        font-size: 0.88rem;
+        color: #F8FAFC !important;
+    }
+    .passage-content {
+        background-color: #0F172A !important;
+        color: #E2E8F0 !important;
+        border: 1px solid #334155 !important;
+        padding: 10px 14px !important;
+        border-radius: 4px !important;
+        font-family: Consolas, Monaco, monospace !important;
+        font-size: 0.82rem !important;
+        line-height: 1.4 !important;
+        white-space: pre-wrap !important;
+        word-break: break-word !important;
     }
 </style>
 """
@@ -134,6 +203,28 @@ if "top_k" not in st.session_state:
     st.session_state.top_k = settings.TOP_K_RETRIEVAL
 if "temperature" not in st.session_state:
     st.session_state.temperature = settings.GENERATION_TEMPERATURE
+if "doc_scope" not in st.session_state:
+    st.session_state.doc_scope = "All Documents"
+if "enable_tts" not in st.session_state:
+    st.session_state.enable_tts = False
+
+# Voice Copilot Session State
+if "voice_input_lang" not in st.session_state:
+    st.session_state.voice_input_lang = "Auto-Detect (Whisper)"
+if "voice_response_lang" not in st.session_state:
+    st.session_state.voice_response_lang = "English"
+if "voice_transcribed_text" not in st.session_state:
+    st.session_state.voice_transcribed_text = ""
+if "voice_confirmed_query" not in st.session_state:
+    st.session_state.voice_confirmed_query = ""
+if "voice_rag_response" not in st.session_state:
+    st.session_state.voice_rag_response = None
+if "voice_audio_path" not in st.session_state:
+    st.session_state.voice_audio_path = None
+if "voice_transcription_metrics" not in st.session_state:
+    st.session_state.voice_transcription_metrics = None
+if "voice_auto_speak" not in st.session_state:
+    st.session_state.voice_auto_speak = True
 
 
 # ==========================================
@@ -151,6 +242,7 @@ with st.sidebar:
             "💬 Ask PlantSathi",
             "📚 Knowledge Base",
             "📥 Document Management",
+            "🎙️ Voice Copilot",
             "🖥️ System Status",
             "⚙️ Settings",
             "ℹ️ About"
@@ -179,6 +271,13 @@ with st.sidebar:
         st.write("🟢" if health["embedding_available"] else "🔴")
     with col_lbl3:
         st.caption(f"Embed: {settings.EMBEDDING_MODEL}")
+
+    st.markdown("---")
+    st.markdown("#### Voice Modules")
+    stt_info = local_stt.get_engine_info()
+    tts_info = local_tts.get_engine_info()
+    st.caption(f"{'🟢' if tts_info['is_available'] else '🔴'} TTS: {tts_info['engine']}")
+    st.caption(f"{'🟢' if stt_info['is_available'] else '🟡'} STT: {stt_info['engine']} ({stt_info['model_size']})")
 
     st.markdown("---")
     st.caption("v1.0.0-production | NVIDIA RTX 3050 (4GB)")
@@ -246,7 +345,7 @@ if nav_choice == "📊 Dashboard":
         - **Inference Runtime:** Local Ollama Daemon (`{settings.OLLAMA_BASE_URL}`)
         - **Generative LLM:** `{settings.LLM_MODEL}`
         - **Vector Dimensions:** 1,024 (BGE-M3 Dense)
-        - **Vector Database:** ChromaDB HNSW Persistence
+        - **Vector Database:** ChromaDB HNSW Persistence (`{vector_store.count()}` active vectors)
         - **Average Response Latency:** `{stats['avg_response_time_ms']} ms`
         - **OCR Detection Flagged:** `{stats['total_ocr_needed']} pages`
         """)
@@ -259,8 +358,12 @@ elif nav_choice == "💬 Ask PlantSathi":
     st.markdown('<div class="main-title">Ask PlantSathi AI</div>', unsafe_allow_html=True)
     st.markdown('<div class="sub-title">Grounded plant decision-support with verifiable citations. Zero hallucination tolerance.</div>', unsafe_allow_html=True)
 
+    # Fetch available indexed documents for scoping
+    all_docs = document_manager.list_documents()
+    doc_options = ["All Documents"] + [d["document_name"] for d in all_docs]
+
     # Control bar
-    bar_col1, bar_col2, bar_col3 = st.columns([2, 2, 2])
+    bar_col1, bar_col2, bar_col3, bar_col4 = st.columns([2, 2, 2, 1.5])
     with bar_col1:
         lang_sel = st.selectbox(
             "Response Language",
@@ -269,39 +372,58 @@ elif nav_choice == "💬 Ask PlantSathi":
         )
         st.session_state.language = lang_sel
     with bar_col2:
-        k_val = st.slider("Passage Retrieval Depth (Top-K)", min_value=1, max_value=8, value=st.session_state.top_k)
-        st.session_state.top_k = k_val
+        scope_sel = st.selectbox(
+            "Document Scope",
+            doc_options,
+            index=0 if st.session_state.doc_scope not in doc_options else doc_options.index(st.session_state.doc_scope)
+        )
+        st.session_state.doc_scope = scope_sel
     with bar_col3:
+        k_val = st.slider("Retrieval Depth (Top-K)", min_value=1, max_value=8, value=st.session_state.top_k)
+        st.session_state.top_k = k_val
+    with bar_col4:
         st.write("")
         st.write("")
-        if st.button("🧹 Clear Conversation", use_container_width=True):
+        if st.button("🧹 Clear Chat", use_container_width=True):
             st.session_state.chat_history = []
             st.rerun()
 
+    # Voice readout toggle
+    st.session_state.enable_tts = st.checkbox("🔊 Speak Answer Aloud (Local SAPI5 Audio)", value=st.session_state.enable_tts)
+
     st.markdown("---")
 
-    # Example question pill buttons
-    st.caption("Industrial Quick Inquiries:")
-    col_q1, col_q2, col_q3 = st.columns(3)
+    # Example question pill buttons across both manuals
+    st.caption("Quick Inquiries across Indexed Technical Manuals:")
+    col_q1, col_q2, col_q3, col_q4 = st.columns(4)
     preset_q = None
-    if col_q1.button("🔧 Lubricant for Pump P-101?"):
+    if col_q1.button("🔧 Pump P-101 Lubricant?"):
         preset_q = "What type of lubricant oil should be used in the pump bearing and what is the sump capacity?"
-    if col_q2.button("⚠️ Resolve Fault Code E-101?"):
+    if col_q2.button("⚠️ Fault Code E-101?"):
         preset_q = "How do I diagnose and fix excessive bearing temperature fault code E-101?"
-    if col_q3.button("🛑 LOTO Electrical Lockout Sequence?"):
+    if col_q3.button("🛑 LOTO Isolation Sequence?"):
         preset_q = "What is the mandatory Lockout/Tagout (LOTO) isolation sequence before maintenance?"
+    if col_q4.button("💻 What is a Binary Search Tree?"):
+        preset_q = "What is a binary search tree (BST) and how is search performed?"
 
     # Display Conversation History
     for msg in st.session_state.chat_history:
         with st.chat_message(msg["role"]):
             st.markdown(msg["content"])
+            if msg.get("audio_path") and Path(msg["audio_path"]).exists():
+                st.audio(str(msg["audio_path"]), format="audio/wav")
             if msg.get("citations"):
                 st.markdown("##### 📌 Verifiable Source Citations:")
                 for cit in msg["citations"]:
                     st.markdown(
                         f"""<div class="citation-card">
-                            <strong>{cit['source_id']}</strong> [{cit['document_name']}, Page {cit['page_number']}] — <em>Relevance: {cit['similarity']*100:.1f}%</em><br>
-                            <small>{cit['snippet']}</small>
+                            <div class="citation-header">
+                                <span class="citation-badge">{cit['source_id']}</span>
+                                <span class="citation-doc">{cit['document_name']}</span>
+                                <span class="citation-page">Page {cit['page_number']}</span>
+                                <span class="citation-relevance">{cit['similarity']*100:.1f}% Match</span>
+                            </div>
+                            <div class="citation-snippet">{cit['snippet']}</div>
                         </div>""",
                         unsafe_allow_html=True
                     )
@@ -309,8 +431,14 @@ elif nav_choice == "💬 Ask PlantSathi":
                 with st.expander(f"🔍 Inspect {len(msg['passages'])} Retrieved Raw Passages"):
                     for p in msg["passages"]:
                         st.markdown(
-                            f"**{p.source_id} [{p.document_name}, Page {p.page_number}]** (Sim: `{p.similarity:.3f}`):\n"
-                            f"```text\n{p.text}\n```"
+                            f"""<div class="passage-box">
+                                <div class="passage-header">
+                                    <strong>{p.source_id}</strong> &bull; <span style="color:#38BDF8;">{p.document_name}</span> &bull; Page {p.page_number}
+                                    <span style="margin-left:auto; color:#34D399; font-weight:600;">Sim: {p.similarity:.3f}</span>
+                                </div>
+                                <div class="passage-content">{p.text}</div>
+                            </div>""",
+                            unsafe_allow_html=True
                         )
 
     # Chat Input
@@ -330,6 +458,11 @@ elif nav_choice == "💬 Ask PlantSathi":
         elif "Telugu" in st.session_state.language:
             lang_code = "te"
 
+        # Apply Document Scope filter if chosen
+        filter_meta: Optional[Dict[str, Any]] = None
+        if st.session_state.doc_scope != "All Documents":
+            filter_meta = {"document_name": st.session_state.doc_scope}
+
         # Generate RAG response
         with st.chat_message("assistant"):
             with st.spinner("Retrieving verified passages and generating grounded answer..."):
@@ -337,10 +470,22 @@ elif nav_choice == "💬 Ask PlantSathi":
                     question=effective_query,
                     language=lang_code,
                     top_k=st.session_state.top_k,
+                    filter_metadata=filter_meta,
                     temperature=st.session_state.temperature
                 )
 
                 st.markdown(resp.answer)
+
+                # Local speech synthesis if enabled
+                audio_path_str = None
+                if st.session_state.enable_tts and resp.has_evidence and local_tts.is_available():
+                    try:
+                        wav_path = local_tts.synthesize_to_wav(resp.answer)
+                        if wav_path and wav_path.exists():
+                            audio_path_str = str(wav_path)
+                            st.audio(str(wav_path), format="audio/wav")
+                    except Exception as e:
+                        st.caption(f"Speech synthesis note: {e}")
 
                 citations_data = [
                     {
@@ -358,8 +503,13 @@ elif nav_choice == "💬 Ask PlantSathi":
                     for cit in citations_data:
                         st.markdown(
                             f"""<div class="citation-card">
-                                <strong>{cit['source_id']}</strong> [{cit['document_name']}, Page {cit['page_number']}] — <em>Relevance: {cit['similarity']*100:.1f}%</em><br>
-                                <small>{cit['snippet']}</small>
+                                <div class="citation-header">
+                                    <span class="citation-badge">{cit['source_id']}</span>
+                                    <span class="citation-doc">{cit['document_name']}</span>
+                                    <span class="citation-page">Page {cit['page_number']}</span>
+                                    <span class="citation-relevance">{cit['similarity']*100:.1f}% Match</span>
+                                </div>
+                                <div class="citation-snippet">{cit['snippet']}</div>
                             </div>""",
                             unsafe_allow_html=True
                         )
@@ -368,17 +518,24 @@ elif nav_choice == "💬 Ask PlantSathi":
                     with st.expander(f"🔍 Inspect {len(resp.passages)} Retrieved Raw Passages"):
                         for p in resp.passages:
                             st.markdown(
-                                f"**{p.source_id} [{p.document_name}, Page {p.page_number}]** (Sim: `{p.similarity:.3f}`):\n"
-                                f"```text\n{p.text}\n```"
+                                f"""<div class="passage-box">
+                                    <div class="passage-header">
+                                        <strong>{p.source_id}</strong> &bull; <span style="color:#38BDF8;">{p.document_name}</span> &bull; Page {p.page_number}
+                                        <span style="margin-left:auto; color:#34D399; font-weight:600;">Sim: {p.similarity:.3f}</span>
+                                    </div>
+                                    <div class="passage-content">{p.text}</div>
+                                </div>""",
+                                unsafe_allow_html=True
                             )
 
-                st.caption(f"⚡ Latency: {resp.latency_ms:.1f}ms | Local Model: {settings.LLM_MODEL}")
+                st.caption(f"⚡ Latency: {resp.latency_ms:.1f}ms | Local Model: {settings.LLM_MODEL} | Scope: {st.session_state.doc_scope}")
 
         st.session_state.chat_history.append({
             "role": "assistant",
             "content": resp.answer,
             "citations": citations_data,
-            "passages": resp.passages
+            "passages": resp.passages,
+            "audio_path": audio_path_str
         })
 
 
@@ -455,7 +612,7 @@ elif nav_choice == "📥 Document Management":
         with col_m1:
             doc_type = st.selectbox("Document Category", ["Manual", "SOP", "Safety Standard", "Inspection Record", "Incident Report"])
         with col_m2:
-            eq_id = st.text_input("Equipment Tag (e.g. P-101, BL-204)", "")
+            eq_id = st.text_input("Equipment Tag (e.g. P-101, BL-204, S-101)", "")
         with col_m3:
             dept = st.text_input("Department / Unit", "")
         with col_m4:
@@ -501,7 +658,180 @@ elif nav_choice == "📥 Document Management":
 
 
 # ==========================================
-# PAGE 5: SYSTEM STATUS
+# PAGE 5: REAL-TIME STREAMING VOICE COPILOT
+# ==========================================
+elif nav_choice == "🎙️ Voice Copilot":
+    st.markdown('<div class="main-title">Real-Time Voice Copilot</div>', unsafe_allow_html=True)
+    st.markdown(
+        '<div class="sub-title">Google Search–style voice input powered by local faster-whisper streaming, '
+        'silence-based auto-submission, grounded RAG retrieval, and offline Windows SAPI5 speech synthesis.</div>',
+        unsafe_allow_html=True
+    )
+
+    # 1. Ensure local streaming WebSocket server daemon is active on 127.0.0.1:8503
+    if not voice_stream_server.is_running():
+        voice_stream_server.start()
+
+    # 2. System Health & Hardware Status Cards
+    health = model_manager.get_system_health()
+    stt_info = local_stt.get_engine_info()
+    tts_info = local_tts.get_engine_info()
+    ws_active = voice_stream_server.is_running()
+
+    col_v1, col_v2, col_v3, col_v4 = st.columns(4)
+    with col_v1:
+        st.markdown(f"""
+        <div class="metric-card">
+            <div class="metric-value">{'🟢 Active' if health['llm_available'] else '🔴 Inactive'}</div>
+            <div class="metric-label">Local LLM</div>
+            <p style="margin-top: 6px; font-size: 0.8rem; color: #94A3B8;"><code>{settings.LLM_MODEL}</code></p>
+        </div>
+        """, unsafe_allow_html=True)
+    with col_v2:
+        st.markdown(f"""
+        <div class="metric-card">
+            <div class="metric-value">{'🟢 Active' if health['embedding_available'] else '🔴 Inactive'}</div>
+            <div class="metric-label">Embeddings</div>
+            <p style="margin-top: 6px; font-size: 0.8rem; color: #94A3B8;"><code>{settings.EMBEDDING_MODEL}</code></p>
+        </div>
+        """, unsafe_allow_html=True)
+    with col_v3:
+        st.markdown(f"""
+        <div class="metric-card">
+            <div class="metric-value">{'🟢 Active' if stt_info['is_available'] else '🟡 Standby'}</div>
+            <div class="metric-label">Streaming STT</div>
+            <p style="margin-top: 6px; font-size: 0.8rem; color: #94A3B8;"><code>faster-whisper ({stt_info['model_size']}/{stt_info['device']})</code></p>
+        </div>
+        """, unsafe_allow_html=True)
+    with col_v4:
+        st.markdown(f"""
+        <div class="metric-card">
+            <div class="metric-value">{'🟢 Live' if ws_active else '🔴 Inactive'}</div>
+            <div class="metric-label">Voice Daemon</div>
+            <p style="margin-top: 6px; font-size: 0.8rem; color: #94A3B8;"><code>ws://127.0.0.1:{settings.VOICE_STREAM_PORT}</code></p>
+        </div>
+        """, unsafe_allow_html=True)
+
+    st.markdown(
+        '<div style="margin-top: 10px; margin-bottom: 16px; text-align: right;">'
+        '<span class="privacy-badge">🔒 100% Air-Gapped Local Inference — Zero Audio or Prompt Transmission Outside Workstation</span>'
+        '</div>',
+        unsafe_allow_html=True
+    )
+
+    # 3. Interactive Real-Time Voice Console (Google Search-Style)
+    available_docs = ["All Documents"] + [
+        d["document_name"]
+        for d in document_manager.metadata_store.list_documents()
+        if d.get("status") == "indexed"
+    ]
+
+    console_html = render_voice_console_html(
+        ws_host=settings.VOICE_STREAM_HOST,
+        ws_port=settings.VOICE_STREAM_PORT,
+        available_docs=available_docs,
+        default_lang="auto",
+        default_resp_lang="en"
+    )
+    components.html(console_html, height=840, scrolling=True)
+
+    # 4. Fallback: Batch Audio File Upload & Inspection
+    with st.expander("📁 Batch Audio File Ingestion & Diagnostics (Fallback Mode)", expanded=False):
+        st.markdown(
+            "<span style='color: #94A3B8; font-size: 0.9rem;'>"
+            "Upload pre-recorded industrial audio files (.wav, .mp3, .m4a) for offline batch transcription and RAG verification."
+            "</span>",
+            unsafe_allow_html=True
+        )
+
+        fb_col1, fb_col2 = st.columns([2, 1])
+        with fb_col1:
+            uploaded_audio = st.file_uploader(
+                "Select audio file:",
+                type=["wav", "mp3", "m4a", "ogg"],
+                key="fallback_audio_file_uploader",
+                help="Supported: WAV, MP3, M4A, OGG. Max size: 25 MB."
+            )
+        with fb_col2:
+            fb_lang = st.selectbox(
+                "Input Language Hint:",
+                ["Auto-Detect", "English", "Hindi (हिन्दी)", "Telugu (తెలుగు)"],
+                key="fb_lang_hint"
+            )
+            fb_resp_lang = st.selectbox(
+                "Answer Language:",
+                ["English", "Hindi (हिन्दी)", "Telugu (తెలుగు)"],
+                key="fb_resp_lang"
+            )
+
+        if uploaded_audio is not None:
+            audio_bytes = uploaded_audio.getvalue()
+            is_valid, val_err = local_stt.validate_audio_bytes(audio_bytes, filename=uploaded_audio.name)
+            if not is_valid:
+                st.error(f"⚠️ Audio validation error: {val_err}")
+            else:
+                st.audio(audio_bytes, format="audio/wav")
+                if st.button("🎙️ Process Batch File with RAG", key="btn_process_fallback"):
+                    lang_code = None
+                    if "English" in fb_lang:
+                        lang_code = "en"
+                    elif "Hindi" in fb_lang:
+                        lang_code = "hi"
+                    elif "Telugu" in fb_lang:
+                        lang_code = "te"
+
+                    with st.spinner("Transcribing audio and searching technical knowledge base..."):
+                        t_res = local_stt.transcribe_bytes(audio_bytes, filename=uploaded_audio.name, language=lang_code)
+                        if t_res.is_success and t_res.text.strip():
+                            st.write(f"**Recognized Technical Query:** *\"{t_res.text}\"*")
+                            st.caption(f"Language: `{t_res.language}` (Confidence: {t_res.language_probability*100:.1f}%) | Duration: {t_res.duration_seconds:.2f}s")
+
+                            resp_code = "en"
+                            if "Hindi" in fb_resp_lang:
+                                resp_code = "hi"
+                            elif "Telugu" in fb_resp_lang:
+                                resp_code = "te"
+
+                            rag_res = rag_pipeline.answer_question(
+                                question=t_res.text,
+                                language=resp_code,
+                                top_k=st.session_state.top_k,
+                                temperature=st.session_state.temperature
+                            )
+
+                            st.markdown(
+                                f"""<div style="background-color: #1E293B; border: 1px solid #0284C7; border-radius: 8px; padding: 18px 20px; margin: 14px 0; color: #F8FAFC; line-height: 1.6;">
+                                    {rag_res.answer}
+                                </div>""",
+                                unsafe_allow_html=True
+                            )
+
+                            if local_tts.is_available() and rag_res.has_evidence:
+                                wav_path = local_tts.synthesize_to_wav(rag_res.answer)
+                                if wav_path and wav_path.exists():
+                                    st.audio(str(wav_path), format="audio/wav")
+
+                            if rag_res.citations:
+                                st.markdown("##### 📌 Verifiable Source Citations:")
+                                for cit in rag_res.citations:
+                                    st.markdown(
+                                        f"""<div class="citation-card">
+                                            <div class="citation-header">
+                                                <span class="citation-badge">{cit.source_id}</span>
+                                                <span class="citation-doc">{cit.document_name}</span>
+                                                <span class="citation-page">Page {cit.page_number}</span>
+                                                <span class="citation-relevance">{cit.similarity * 100:.1f}% Match</span>
+                                            </div>
+                                            <div class="citation-snippet">{cit.snippet}</div>
+                                        </div>""",
+                                        unsafe_allow_html=True
+                                    )
+                        else:
+                            st.warning(t_res.error_message or "No clear speech detected in recording.")
+
+
+# ==========================================
+# PAGE 6: SYSTEM STATUS
 # ==========================================
 elif nav_choice == "🖥️ System Status":
     st.markdown('<div class="main-title">System & Security Status</div>', unsafe_allow_html=True)
@@ -516,7 +846,7 @@ elif nav_choice == "🖥️ System Status":
         <div class="metric-card">
             <div class="metric-value">{'🟢 Active' if health['ollama_connected'] else '🔴 Inactive'}</div>
             <div class="metric-label">Ollama Local Service</div>
-            <p style="margin-top: 8px; font-size: 0.85rem; color: #64748B;">
+            <p style="margin-top: 8px; font-size: 0.85rem; color: #94A3B8;">
                 Endpoint: <code>{settings.OLLAMA_BASE_URL}</code> (Loopback Only)
             </p>
         </div>
@@ -527,7 +857,7 @@ elif nav_choice == "🖥️ System Status":
         <div class="metric-card">
             <div class="metric-value">{'🟢 Ready' if all_ok else '⚠️ Incomplete'}</div>
             <div class="metric-label">Model Availability Status</div>
-            <p style="margin-top: 8px; font-size: 0.85rem; color: #64748B;">
+            <p style="margin-top: 8px; font-size: 0.85rem; color: #94A3B8;">
                 LLM: <code>{settings.LLM_MODEL}</code> | Embed: <code>{settings.EMBEDDING_MODEL}</code>
             </p>
         </div>
@@ -554,7 +884,7 @@ elif nav_choice == "🖥️ System Status":
 
 
 # ==========================================
-# PAGE 6: SETTINGS
+# PAGE 7: SETTINGS
 # ==========================================
 elif nav_choice == "⚙️ Settings":
     st.markdown('<div class="main-title">Configuration & Parameters</div>', unsafe_allow_html=True)
@@ -602,7 +932,7 @@ elif nav_choice == "⚙️ Settings":
 
 
 # ==========================================
-# PAGE 7: ABOUT
+# PAGE 8: ABOUT
 # ==========================================
 elif nav_choice == "ℹ️ About":
     st.markdown('<div class="main-title">About PlantSathi AI</div>', unsafe_allow_html=True)
@@ -627,9 +957,8 @@ elif nav_choice == "ℹ️ About":
 
     ---
 
-    ### 🗺️ Future Roadmap (Stage 7)
-    - **Local Voice Assistant:** Whisper and Indic-TTS integration for hands-free factory floor interaction.
-    - **Vision Troubleshooting:** Local vision models for equipment nameplate and gauge reading.
-    - **Hybrid BM25 + Dense Retrieval:** Reciprocal Rank Fusion (RRF) for exact part-number matching.
-    - **Role-Based Access Control (RBAC):** Departmental isolation between operations, maintenance, and safety teams.
+    ### 🎙️ Offline Voice Architecture (Phase 4 Ready)
+    - **Speech-to-Text (STT):** Local Whisper / faster-whisper architecture for hands-free audio transcription without internet.
+    - **Text-to-Speech (TTS):** Windows native SAPI5 speech synthesis for audible factory floor readouts.
+    - **Zero Data Leakage:** Audio input and output streams are generated locally on disk and never leave the device.
     """)

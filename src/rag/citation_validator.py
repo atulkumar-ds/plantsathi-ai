@@ -58,6 +58,15 @@ class CitationValidator:
     SOURCE_PATTERN = re.compile(r'\[S(\d+)\]', re.IGNORECASE)
 
     @classmethod
+    def sanitize_answer_citations(cls, text: str, validation_result: CitationValidationResult) -> str:
+        """Replace invalid citation tokens in text with visible unverified markers."""
+        sanitized = text
+        for bad_id in validation_result.invalid_citations:
+            pattern = re.compile(re.escape(bad_id), re.IGNORECASE)
+            sanitized = pattern.sub(f"[UNVERIFIED CITATION: {bad_id.replace('[', '').replace(']', '')}]", sanitized)
+        return sanitized
+
+    @classmethod
     def validate_citations(cls, response_text: str, retrieved_passages: List[RetrievedPassage]) -> CitationValidationResult:
         """Inspect response text and cross-check cited source IDs against retrieved passages."""
         # Map source_id to passage
@@ -96,12 +105,18 @@ class CitationValidator:
 
         has_unsupported = len(invalid_citations) > 0
         warning = ""
+        sanitized_text = response_text
         if has_unsupported:
             warning = f"Warning: Response produced unsupported citation(s) {invalid_citations} not present in retrieved context."
             logger.warning(warning)
+            # Mark invalid citations directly in the response text for operator safety
+            for bad_id in invalid_citations:
+                pattern = re.compile(re.escape(bad_id), re.IGNORECASE)
+                clean_id = bad_id.replace('[', '').replace(']', '')
+                sanitized_text = pattern.sub(f"[UNVERIFIED CITATION: {clean_id}]", sanitized_text)
 
         return CitationValidationResult(
-            raw_response=response_text,
+            raw_response=sanitized_text,
             cited_source_ids=cited_ids_normalized,
             valid_citations=valid_citations,
             invalid_citations=invalid_citations,

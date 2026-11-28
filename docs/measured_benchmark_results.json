@@ -1,0 +1,115 @@
+{
+  "timestamp": "2026-11-28 14:45:47",
+  "metrics": {
+    "recall_at_1": 0.8,
+    "recall_at_3": 1.0,
+    "mrr": 0.9,
+    "avg_latency_ms": 31728.149999999998,
+    "in_domain_count": 5,
+    "total_queries": 6
+  },
+  "query_details": [
+    {
+      "id": "Q1",
+      "retrieval_ms": 352.6,
+      "rag_latency_ms": 25601.3,
+      "retrieved_pages": [
+        3,
+        2,
+        5,
+        1,
+        4
+      ],
+      "has_evidence": true,
+      "citations": [
+        "[S1] Pump P-101 Technical Manual p.3"
+      ],
+      "answer": "The recommended lubricant oil for pump P-101 bearings is ISO VG 68 Synthetic Industrial Gear & Bearing Oil [S1]. The sump capacity is 2.4 Liters [S1].",
+      "grounded": true
+    },
+    {
+      "id": "Q2",
+      "retrieval_ms": 12865.0,
+      "rag_latency_ms": 51339.9,
+      "retrieved_pages": [
+        4,
+        4
+      ],
+      "has_evidence": true,
+      "citations": [
+        "[S1] Pump P-101 Technical Manual p.4",
+        "[S2] Pump P-101 Technical Manual p.4"
+      ],
+      "answer": "To diagnose and fix excessive bearing temperature fault code E-101, follow the corrective action protocol as specified in the Pump P-101 Technical Manual:\n\n1. **Verify temperature using a calibrated infrared pyrometer** to confirm the bearing temperature exceeds 82\u00b0C. [S1]  \n2. **Inspect the oil level** in the bearing cavity; drain excess lubricant if the level is overfilled. [S1]  \n3. **If the temperature exceeds 90\u00b0C**, execute an immediate controlled shutdown and notify the maintenance supervisor. [S1]\n\nThese steps are explicitly outlined in Source [S1] under Fault Code E-101: Excessive Bearing Temperature (> 82\u00b0C).  \n\nNote: Source [S2] does not contain information related to fault code E-101.  \n\n\u2705 Therefore, the diagnosis and corrective actions for E-101 are fully supported by [S1].  \n\n**Answer:**  \nTo diagnose and fix fault code E-101 (excessive bearing temperature):  \n- Use a calibrated infrared pyrometer to verify temperature.  \n- Inspect and adjust lubricant level; drain excess if overfilled.  \n- If temperature exceeds 90\u00b0C, perform an immediate controlled shutdown and notify maintenance. [S1]",
+      "grounded": true
+    },
+    {
+      "id": "Q3",
+      "retrieval_ms": 12832.7,
+      "rag_latency_ms": 38401.1,
+      "retrieved_pages": [
+        5,
+        3,
+        2,
+        3,
+        5
+      ],
+      "has_evidence": true,
+      "citations": [
+        "[S1] Pump P-101 Technical Manual p.5"
+      ],
+      "answer": "The mandatory LOTO sequence before removing the pump casing is as follows:\n\n1. Disconnect 415V electrical power at breaker MCC-04-B02 and apply personal lockout padlock with a red danger tag.  \n2. Close suction valve V-101A and discharge valve V-101B; install chain locks on handwheels.  \n3. Open casing drain valve DV-101 to verify zero hydraulic pressure before removing casing cover.  \n4. Always obtain a Signed Confined Space & Hot Work Permit from the Shift Safety Officer prior to torching or grinding operations.  \n\nThis sequence is explicitly outlined in the LOTO section of the Pump P-101 Technical Manual on Page 5.  \n\n**Citation:** [S1]",
+      "grounded": true
+    },
+    {
+      "id": "Q4",
+      "retrieval_ms": 13974.8,
+      "rag_latency_ms": 25136.9,
+      "retrieved_pages": [
+        1,
+        2,
+        5,
+        3,
+        4
+      ],
+      "has_evidence": true,
+      "citations": [],
+      "answer": "The design operating speed of pump P-101 is 1450 RPM, and the design flow rate is 450 m\u00b3/h.\n\n[Citation: S1]",
+      "grounded": true
+    },
+    {
+      "id": "Q5",
+      "retrieval_ms": 13056.4,
+      "rag_latency_ms": 25617.3,
+      "retrieved_pages": [
+        3,
+        2,
+        2,
+        2,
+        5
+      ],
+      "has_evidence": true,
+      "citations": [
+        "[S3] Pump P-101 Technical Manual p.2"
+      ],
+      "answer": "The pre-start seal flush water pressure requirement is a minimum of 1.5 bar above pump casing pressure.\n\nThis requirement is specified in [S3], under the \"Pre-Start Inspection Checklist\" section of the Standard Operating Procedure (SOP-P101-01).\n\n[S3]",
+      "grounded": true
+    },
+    {
+      "id": "Q6",
+      "retrieval_ms": 12830.2,
+      "rag_latency_ms": 24272.4,
+      "retrieved_pages": [
+        2,
+        3,
+        1,
+        1,
+        2
+      ],
+      "has_evidence": true,
+      "citations": [],
+      "answer": "The requested information is not available in the indexed industrial knowledge base.  \n\n[No document (S1 to S5) mentions uranium enrichment, reactor vessel RV-999, or any related nuclear operations.]",
+      "grounded": true
+    }
+  ]
+}

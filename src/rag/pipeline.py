@@ -168,7 +168,7 @@ class RAGPipeline:
 
         return RAGResponse(
             question=cleaned_question,
-            answer=raw_answer,
+            answer=val_result.raw_response,
             passages=passages,
             citations=val_result.valid_citations,
             invalid_citations=val_result.invalid_citations,

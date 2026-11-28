@@ -24,6 +24,8 @@ data/chroma_db/*
 !data/chroma_db/.gitkeep
 data/app_db/*
 !data/app_db/.gitkeep
+data/audio_out/*
+data/audio_in/*
 *.db
 *.sqlite3
 
@@ -38,3 +40,17 @@ Thumbs.db
 .vscode/*
 !.vscode/settings.json
 .idea/
+
+
+.venv/
+venv/
+.env
+__pycache__/
+.pytest_cache/
+logs/
+data/chroma_db/
+data/processed/
+data/documents/
+submission/
+*.db
+*.sqlite3

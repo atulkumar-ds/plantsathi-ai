@@ -175,48 +175,103 @@ http://127.0.0.1:8501
 
 ---
 
-## 10. Privacy & Security Architecture
+## 10. Real-Time Streaming Voice Copilot (Google Search–Style)
 
-PlantSathi AI is built upon non-negotiable privacy boundaries:
-1. **Loopback Guard (`PrivacyGuard.validate_local_endpoint`):** Rejects any URL that does not point to `127.0.0.1` or `localhost`.
-2. **Untrusted Context Disarming:** Escapes potential system instruction overrides embedded in uploaded technical documentation.
-3. **Path Traversal Protection:** Sanitizes all uploaded filenames to prevent directory traversal (`../`, `..\`).
-4. **No External Egress:** Operates 100% offline without communicating with cloud APIs.
-5. **Privacy-Sanitized Logging:** Debug logs automatically mask sensitive API tokens or confidential passages.
+PlantSathi AI features a production-ready, hands-free, real-time voice interface engineered for noisy factory floors and industrial maintenance operations. Transcribed words appear progressively in real time as the operator speaks, with automatic end-of-speech silence detection, auto-RAG execution, and spoken answers:
+
+```
+[ Browser Microphone (Web Audio API) ]
+                 │
+                 ▼ (16kHz 16-Bit Mono PCM Chunks via ws://127.0.0.1:8503)
+[ Local Async WebSocket Server (Background Daemon Thread) ]
+                 │
+                 ├──► [ Circular Audio Buffer + Energy RMS Tracker ]
+                 │
+                 ├──► [ Live Greedy faster-whisper Decoder (CPU Int8) ]
+                 │         │
+                 │         ▼ (JSON Live Partial Events)
+                 │    [ Browser Progressive Transcript Display ]
+                 │
+                 └──► [ Silence / VAD Detector (~1.2s Timeout) ]
+                           │
+                           ▼ (Final Transcript Emitted)
+                 [ Grounded RAG Pipeline (Qwen3 + BGE-M3) ]
+                           │
+                           ▼ (Answer + Verified Page Citations)
+                 [ Local Windows SAPI5 Synthesizer (TTS) ]
+                           │
+                           ▼ (Base64 WAV Audio Stream)
+                 [ In-Browser Audio Playback + Continuous Mode ]
+```
+
+### Voice Modes & Capabilities:
+- **Real-Time Streaming Voice Console (Primary):**
+  - **Live Streaming Audio Capture:** HTML5 Web Audio API streams raw 16kHz 16-bit mono PCM chunks over a loopback WebSocket (`ws://127.0.0.1:8503`).
+  - **Live Progressive Transcription:** Incremental sliding-window inference with token-level n-gram deduplication displays words progressively as the operator speaks (Google Search-style experience).
+  - **Voice Activity & Silence Detection (VAD):** Continuous RMS energy tracking with configurable silence timeout (`VOICE_SILENCE_THRESHOLD_SECONDS=1.2`) automatically finalizes questions when the operator stops speaking.
+  - **Visual Audio Energy Ripple:** Animated multi-ring pulsing ripple visualizer reacts dynamically to the user's voice intensity.
+  - **Auto-RAG Submission:** Automatically passes finalized transcription into the grounded RAG pipeline, complete with a countdown cancel bar and manual text editing option.
+  - **Continuous Hands-Free Conversation:** Optional conversational loop mode automatically speaks the answer via offline SAPI5 and resumes listening once audio finishes (with mic suppression to avoid feedback loops).
+- **Batch Audio File Fallback (Secondary):**
+  - Direct browser recording or WAV file upload via `st.audio_input` for environments where WebSockets are unavailable.
+- **Strict Air-Gapped Guarantee:**
+  - WebSocket binds strictly to `127.0.0.1`.
+  - Foreign origins are blocked by origin enforcement (`LOCAL_ORIGINS`).
+  - Zero external cloud APIs used for speech recognition or synthesis.
 
 ---
 
-## 11. Testing & Verification
+## 11. Privacy & Security Architecture
 
-Run the entire test suite covering Ollama connectivity, PDF extraction, chunking, embeddings, vector retrieval, and RAG answer grounding:
+PlantSathi AI is built upon non-negotiable privacy boundaries:
+1. **Loopback Guard (`PrivacyGuard.validate_local_endpoint`):** Rejects any URL or WebSocket binding that does not point to `127.0.0.1` or `localhost`.
+2. **WebSocket Origin Firewall:** Rejects non-local origins and enforces loopback-only connections.
+3. **Untrusted Context Disarming:** Escapes potential system instruction overrides embedded in uploaded technical documentation.
+4. **Path Traversal Protection:** Sanitizes all uploaded filenames to prevent directory traversal (`../`, `..\`).
+5. **No External Egress:** Operates 100% offline without communicating with cloud APIs (no OpenAI, Gemini, Claude, Groq, or cloud STT/TTS).
+6. **Air-Gapped Audio:** All microphone recordings and synthesized audio are processed strictly in RAM or temporary local disk (`data/audio_in`, `data/audio_out`).
+7. **Privacy-Sanitized Logging:** Debug logs automatically mask sensitive API tokens or confidential passages.
+
+---
+
+## 12. Testing & Verification
+
+Run the entire 58-test automated test suite covering Ollama connectivity, PDF extraction, chunking, embeddings, vector retrieval, cross-document isolation, real-time voice streaming, and RAG answer grounding:
 ```powershell
 & ".\.venv\Scripts\python.exe" -m pytest -v
 ```
 
-### Test Suite Summary:
-- `tests/test_ollama.py`: Ollama connectivity, model availability, BGE-M3 embedding generation (1024-dim), Qwen3 inference.
-- `tests/test_pdf_loader.py`: Safe PyMuPDF loading, 1-based page numbering, low-text OCR detection, corrupt PDF handling.
-- `tests/test_chunking.py`: Page provenance preservation, chunk size/overlap constraints, metadata mapping.
-- `tests/test_embeddings.py`: Vector dimension integrity, batch embedding, empty input rejection.
-- `tests/test_retrieval.py`: Document ingestion, duplicate detection, semantic search on lubrication & troubleshooting, vector persistence.
-- `tests/test_rag.py`: Grounded answers with citations, safety protocol citations, abstention on out-of-domain topics, citation hallucination detection.
+### Test Suite Summary (58 Tests):
+- `tests/test_ollama.py` (5 tests): Ollama connectivity, model availability, BGE-M3 embedding generation (1024-dim), Qwen3 inference, system health.
+- `tests/test_pdf_loader.py` (3 tests): Safe PyMuPDF loading, 1-based page numbering, corrupt PDF handling, text cleaning.
+- `tests/test_chunking.py` (2 tests): Page provenance preservation, chunk size/overlap constraints, metadata mapping.
+- `tests/test_embeddings.py` (3 tests): Vector dimension integrity, batch embedding, empty input rejection.
+- `tests/test_retrieval.py` (4 tests): Document ingestion, duplicate detection, semantic search on lubrication & troubleshooting, vector persistence.
+- `tests/test_rag.py` (4 tests): Grounded answers with citations, safety protocol citations, abstention on out-of-domain topics, citation hallucination detection.
+- `tests/test_regression.py` (6 tests): Cross-document isolation (DSA vs. Pump P-101), scoped document filtering, citation sanitization, offline SAPI5 audio, multilingual alignment.
+- `tests/test_streaming_voice.py` (13 tests): Audio chunk normalization, malformed PCM handling, buffer memory capping, VAD speech/silence detection, token deduplication, transcriber lifecycle, mocked partial assembly, silence callbacks, loopback-only binding security, WebSocket origin guards, full WebSocket session lifecycle, single RAG trigger enforcement, zero-cloud URL privacy scan.
+- `tests/test_voice.py` (18 tests): Audio validation (empty, oversized, corrupt), STT initialization and language hints, TTS text cleaning and long response truncation, SAPI5 audio generation, Indic script warnings, VoiceCopilot mocked RAG integration, silence handling, zero cloud URLs security scan.
 
-**Result:** `21 passed in ~95 seconds (100% pass rate)`.
+**Result:** `58 passed in 80 seconds (100% pass rate)`.
 
 ---
 
-## 12. Current Limitations & Roadmap
+## 13. Current Limitations & Roadmap
 
-### Version 1.0 (Current Release)
-- ✅ 100% Local Inference (Qwen3 + BGE-M3)
+### Version 1.2 (Current Release)
+- ✅ 100% Local Inference (Qwen3 + BGE-M3 via Ollama)
 - ✅ Page-Aware PDF Parsing & Chunking (PyMuPDF)
 - ✅ Persistent Vector Database (ChromaDB HNSW)
-- ✅ Verifiable Citation Validation Engine
+- ✅ Verifiable Citation Validation & Hallucination Sanitizer Engine
 - ✅ Real-Time Streamlit Enterprise Dashboard
 - ✅ Multilingual Support (English, Hindi, Telugu)
-
-### Stage 7 Roadmap (Future Extensions)
-- 🎙️ **Local Voice Assistant:** Integration of `faster-whisper` and Indic-TTS for hands-free factory floor voice control.
+- ✅ Real-Time Streaming Voice Copilot (Web Audio API + WebSocket `ws://127.0.0.1:8503`)
+- ✅ Incremental Live Transcription (faster-whisper CPU Int8 + token deduplication)
+- ✅ Automatic Voice Activity & Silence Detection (1.2s timeout)
+- ✅ Animated Audio Energy Ripple Visualizer
+- ✅ Continuous Voice Conversation Loop with Audio Feedback Suppression
+- ✅ Offline Speech Synthesis via Windows native SAPI5
+- ✅ Fallback Batch Audio File Upload & Transcription Support
 - 📷 **Local Vision Diagnostics:** Multimodal camera integration for reading equipment nameplates, analog pressure gauges, and physical wear.
 - 🔍 **Hybrid Retrieval (BM25 + Dense RRF):** Combined exact part-number matching with dense semantic embeddings.
 - 🛡️ **Role-Based Access Control (RBAC):** Departmental and clearance-level permission filtering applied before retrieval context reaches the model.

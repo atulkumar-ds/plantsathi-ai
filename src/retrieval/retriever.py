@@ -78,14 +78,17 @@ class Retriever:
             filter_metadata=filter_metadata
         )
 
-        # 3. Filter and wrap with source IDs [S1], [S2], ...
+        # 3. Dynamic relevance cutoff to prevent cross-document topic contamination
+        max_sim = max((res.get("similarity", 0.0) for res in raw_results), default=0.0)
+        dynamic_floor = max(self.min_similarity, max_sim - 0.18) if max_sim >= 0.45 else self.min_similarity
+
         passages: List[RetrievedPassage] = []
         source_idx = 1
 
         for res in raw_results:
             sim = res.get("similarity", 0.0)
-            if sim < self.min_similarity:
-                logger.debug(f"Discarding passage {res['chunk_id']} with low similarity {sim:.3f}")
+            if sim < dynamic_floor:
+                logger.debug(f"Discarding passage {res['chunk_id']} below dynamic floor {dynamic_floor:.3f} (sim: {sim:.3f})")
                 continue
 
             meta = res.get("metadata", {})

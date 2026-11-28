@@ -28,6 +28,8 @@ class Settings(BaseSettings):
     APP_DB_DIR: Path = Field(default_factory=lambda: Path(__file__).resolve().parent.parent.parent / "data" / "app_db")
     LOGS_DIR: Path = Field(default_factory=lambda: Path(__file__).resolve().parent.parent.parent / "logs")
     METADATA_DB_PATH: Path = Field(default_factory=lambda: Path(__file__).resolve().parent.parent.parent / "data" / "app_db" / "plantsathi_metadata.sqlite3")
+    AUDIO_IN_DIR: Path = Field(default_factory=lambda: Path(__file__).resolve().parent.parent.parent / "data" / "audio_in")
+    AUDIO_OUT_DIR: Path = Field(default_factory=lambda: Path(__file__).resolve().parent.parent.parent / "data" / "audio_out")
 
     # Local Ollama Inference
     OLLAMA_BASE_URL: str = "http://127.0.0.1:11434"
@@ -41,6 +43,25 @@ class Settings(BaseSettings):
     TOP_K_RETRIEVAL: int = 5
     GENERATION_TEMPERATURE: float = 0.2
     CHROMA_COLLECTION_NAME: str = "industrial_knowledge_base"
+
+    # Offline Voice Processing (STT & TTS)
+    STT_MODEL_SIZE: str = "base"
+    STT_DEVICE: str = "cpu"
+    STT_COMPUTE_TYPE: str = "int8"
+    STT_BEAM_SIZE: int = 5
+    VOICE_AUDIO_MAX_SIZE_MB: int = 25
+    VOICE_MAX_DURATION_SECONDS: int = 120
+    DEFAULT_SPEECH_LANGUAGE: str = "auto"
+    ENABLE_TTS: bool = True
+    AUTO_PLAY_TTS: bool = False
+
+    # Real-Time Streaming & Silence Detection (VAD)
+    VOICE_STREAM_HOST: str = "127.0.0.1"
+    VOICE_STREAM_PORT: int = 8503
+    VOICE_SILENCE_THRESHOLD_SECONDS: float = 1.2
+    VOICE_ENERGY_THRESHOLD: float = 0.015
+    VOICE_CHUNK_DURATION_MS: int = 250
+    VOICE_CONTINUOUS_MODE_DEFAULT: bool = False
 
     # Ingestion & Security
     MAX_FILE_SIZE_MB: int = 50
@@ -59,6 +80,8 @@ class Settings(BaseSettings):
             self.CHROMA_DIR,
             self.APP_DB_DIR,
             self.LOGS_DIR,
+            self.AUDIO_IN_DIR,
+            self.AUDIO_OUT_DIR,
         ]:
             path.mkdir(parents=True, exist_ok=True)
 
